@@ -1214,6 +1214,36 @@ theorem Sᵥₙ_subadditivity (ρ : MState (d₁ × d₂)) :
   · convert Sᵥₙ_relabel _ (Equiv.punitProd _).symm
     exact rfl
 
+/-- The diagonal entropy in the matrix representation bounds the von Neumann entropy. -/
+lemma Sᵥₙ_le_diagonal_entropy (ρ : MState d) :
+    Sᵥₙ ρ ≤ ∑ i, Real.negMulLog (ρ.m i i).re := by
+  have h := HermitianMat.peierls_inequality_ici ρ.M (fun x ↦ x * Real.log x)
+    Real.convexOn_mul_log ρ.nonneg
+  rw [Sᵥₙ_eq_trace_cfc_negMulLog, Real.negMulLog_eq_neg,
+    HermitianMat.cfc_neg_apply, HermitianMat.trace_neg, Finset.sum_neg_distrib]
+  simpa only [MState.mat_M] using neg_le_neg h
+
+/-- The entropy of a qubit is bounded by the binary entropy of its second diagonal entry. -/
+lemma Sᵥₙ_le_binEntropy (ρ : MState (Fin 2)) :
+    Sᵥₙ ρ ≤ Real.binEntropy (ρ.m 1 1).re := by
+  have h := Sᵥₙ_le_diagonal_entropy ρ
+  have htr := congrArg Complex.re ρ.tr'
+  simp only [Matrix.trace, Matrix.diag, Fin.sum_univ_two, Complex.add_re,
+    Complex.one_re] at htr
+  have hzero : (ρ.m 0 0).re = 1 - (ρ.m 1 1).re := by linarith
+  rw [Fin.sum_univ_two, hzero] at h
+  rw [Real.binEntropy_eq_negMulLog_add_negMulLog_one_sub]
+  simpa only [add_comm] using h
+
+/-- Joint entropy is bounded by the other marginal entropy and the binary
+entropy of the measured qubit population. -/
+lemma Sᵥₙ_le_traceLeft_add_binEntropy (ρ : MState (Fin 2 × d)) :
+    Sᵥₙ ρ ≤ Sᵥₙ ρ.traceLeft + Real.binEntropy (ρ.traceRight.m 1 1).re := by
+  calc
+    Sᵥₙ ρ ≤ Sᵥₙ ρ.traceRight + Sᵥₙ ρ.traceLeft := Sᵥₙ_subadditivity ρ
+    _ ≤ Sᵥₙ ρ.traceLeft + Real.binEntropy (ρ.traceRight.m 1 1).re := by
+      linarith [Sᵥₙ_le_binEntropy ρ.traceRight]
+
 /-- Triangle inequality for pure tripartite states: S(A) ≤ S(B) + S(C). -/
 theorem Sᵥₙ_pure_tripartite_triangle (ψ : Ket ((d₁ × d₂) × d₃)) :
     Sᵥₙ (MState.pure ψ).traceRight.traceRight ≤
